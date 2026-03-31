@@ -11,6 +11,14 @@ export default function ChurchProfilePage() {
   const [mounted, setMounted] = useState(false);
   const [church, setChurch] = useState(null);
   const [role, setRole] = useState(null);
+  const [showInquiryForm, setShowInquiryForm] = useState(false);
+  const [inquiryStatus, setInquiryStatus] = useState("idle");
+  const [inquiryError, setInquiryError] = useState("");
+  const [inquiryForm, setInquiryForm] = useState({
+    name: "",
+    email: "",
+    message: ""
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -20,6 +28,44 @@ export default function ChurchProfilePage() {
     setChurch(found);
     setRole(localStorage.getItem("user_role"));
   }, [params.slug]);
+
+  const handleInquirySubmit = async (e) => {
+    e.preventDefault();
+    setInquiryStatus("submitting");
+    setInquiryError("");
+
+    try {
+      console.log("Submitting inquiry to /api/send-email");
+      const result = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: inquiryForm.name,
+          email: inquiryForm.email,
+          message: inquiryForm.message
+        })
+      });
+
+      const payload = await result.json();
+      console.log("API Response:", payload);
+
+      if (!result.ok) {
+        throw new Error(payload.error || "Failed to send inquiry");
+      }
+
+      console.log("Inquiry sent successfully!");
+      setInquiryStatus("success");
+      setInquiryForm({ name: "", email: "", message: "" });
+      setTimeout(() => {
+        setShowInquiryForm(false);
+        setInquiryStatus("idle");
+      }, 2000);
+    } catch (error) {
+      console.error("Inquiry error:", error);
+      setInquiryError(error.message);
+      setInquiryStatus("error");
+    }
+  };
 
   if (!mounted) return null;
   if (!church) return <div className="p-20 text-center">Church not found</div>;
@@ -98,9 +144,21 @@ export default function ChurchProfilePage() {
               </Link>
             )}
 
-            <button className="w-full rounded-full bg-white py-4 font-bold text-[var(--ink-900)] hover:bg-[var(--sand-100)] transition shadow-lg">
-              Visit Website
+            <button 
+              onClick={() => setShowInquiryForm(true)}
+              className="w-full rounded-full bg-[var(--sage-500)] py-4 font-bold text-white hover:bg-[var(--sage-600)] transition shadow-lg"
+            >
+              Send Inquiry
             </button>
+
+            <a 
+              href={church.website || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-full text-center rounded-full bg-white py-4 font-bold text-[var(--ink-900)] hover:bg-[var(--sand-100)] transition shadow-lg mt-3"
+            >
+              Visit Website
+            </a>
           </div>
 
           <div className="card-surface rounded-[2.5rem] p-8 border-2 border-[var(--sage-700)]/10">
@@ -116,6 +174,75 @@ export default function ChurchProfilePage() {
           </div>
         </aside>
       </div>
+
+      {showInquiryForm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="card-surface rounded-[2rem] p-8 max-w-md w-full bg-white">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold">Send Inquiry</h3>
+              <button 
+                onClick={() => { setShowInquiryForm(false); setInquiryStatus("idle"); setInquiryError(""); }}
+                className="text-[var(--ink-700)] hover:text-[var(--ink-900)] text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            {inquiryStatus === "success" ? (
+              <div className="text-center py-8">
+                <div className="text-4xl mb-4">✓</div>
+                <h4 className="text-xl font-bold text-[var(--sage-700)]">Inquiry Sent!</h4>
+                <p className="text-[var(--ink-700)] mt-2">The church will be in touch soon.</p>
+              </div>
+            ) : (
+              <form onSubmit={handleInquirySubmit} className="space-y-4">
+                <label className="block space-y-2">
+                  <span className="text-sm font-semibold text-[var(--ink-900)]">Your Name</span>
+                  <input
+                    required
+                    type="text"
+                    value={inquiryForm.name}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, name: e.target.value })}
+                    className="w-full rounded-2xl border border-[rgba(21,35,33,0.12)] bg-white px-4 py-3 outline-none transition focus:border-[var(--sage-700)]"
+                  />
+                </label>
+                <label className="block space-y-2">
+                  <span className="text-sm font-semibold text-[var(--ink-900)]">Your Email</span>
+                  <input
+                    required
+                    type="email"
+                    value={inquiryForm.email}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, email: e.target.value })}
+                    className="w-full rounded-2xl border border-[rgba(21,35,33,0.12)] bg-white px-4 py-3 outline-none transition focus:border-[var(--sage-700)]"
+                  />
+                </label>
+                <label className="block space-y-2">
+                  <span className="text-sm font-semibold text-[var(--ink-900)]">Message</span>
+                  <textarea
+                    required
+                    rows={4}
+                    value={inquiryForm.message}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, message: e.target.value })}
+                    className="w-full rounded-2xl border border-[rgba(21,35,33,0.12)] bg-white px-4 py-3 outline-none transition focus:border-[var(--sage-700)]"
+                  />
+                </label>
+
+                {inquiryStatus === "error" && (
+                  <p className="text-sm font-medium text-red-700">{inquiryError}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={inquiryStatus === "submitting"}
+                  className="w-full rounded-full bg-[var(--ink-900)] py-4 font-bold text-white hover:bg-[var(--sage-700)] transition disabled:opacity-70"
+                >
+                  {inquiryStatus === "submitting" ? "Sending..." : "Send Inquiry"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
